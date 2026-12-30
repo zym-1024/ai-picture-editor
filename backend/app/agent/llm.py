@@ -6,8 +6,9 @@ from langchain_openai import ChatOpenAI
 from app.config import get_settings
 from app.tools import SPECS, ToolSpec
 
-# 图像模型必须走 DashScope 原生接口，纯文本的规划模型可用 OpenAI 兼容模式
-_COMPATIBLE_PATH = "/compatible-mode/v1"
+# 图像模型走各服务商的原生接口，纯文本的规划模型统一走 OpenAI 兼容模式。
+# 兼容模式的完整根地址直接由 MODEL_BASE_URL 给出（含 /v1），代码不再拼接路径：
+# MiniMax 为 https://api.minimax.cn/v1，百炼为 https://dashscope.aliyuncs.com/compatible-mode/v1。
 
 
 class PlannerUnavailable(Exception):
@@ -32,13 +33,13 @@ def _schema_of(spec: ToolSpec) -> dict:
 def planner():
     """绑定全部已注册工具的规划模型。工具增减无需改动此处。"""
     settings = get_settings()
-    if not settings.dashscope_api_key:
-        raise PlannerUnavailable("未配置 DASHSCOPE_API_KEY，对话指令不可用")
+    if not settings.model_api_key:
+        raise PlannerUnavailable("未配置 MODEL_API_KEY，对话指令不可用")
 
     model = ChatOpenAI(
         model=settings.planner_model,
-        api_key=settings.dashscope_api_key,
-        base_url=f"{settings.dashscope_base_url}{_COMPATIBLE_PATH}",
+        api_key=settings.model_api_key,
+        base_url=settings.model_base_url,
         temperature=0,
     )
     return model.bind_tools([_schema_of(spec) for spec in SPECS])

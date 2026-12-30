@@ -178,7 +178,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   # Windows: powershell -c "irm 
 uv sync --all-extras
 
 # 配置环境变量
-cp .env.example .env                  # 至少确认 IMAGE_PROVIDER，mock 免费跑通全流程，dashscope 接真实模型
+cp .env.example .env                  # 至少确认 IMAGE_PROVIDER，mock 免费跑通全流程，minimax/dashscope 接真实模型
 
 # 初始化数据库
 uv run alembic upgrade head
@@ -191,6 +191,28 @@ uv run arq app.worker.WorkerSettings
 ```
 
 启动成功后访问 [http://localhost:7302/api/health](http://localhost:7302/api/health)，三个字段全是 `ok` 即为正常。
+
+#### 接入真实模型
+
+provider 已内置 `mock`、`minimax`、`dashscope` 三种实现，由 `IMAGE_PROVIDER` 选择。接 MiniMax 时 `.env` 这样写：
+
+```ini
+IMAGE_PROVIDER=minimax
+MODEL_API_KEY=<你的 MiniMax API Key>
+MODEL_BASE_URL=https://api.minimax.cn/v1    # 规划模型：OpenAI 兼容根地址，含 /v1
+IMAGE_BASE_URL=https://api.minimax.cn       # 图像模型：服务商原生根地址，不含版本路径
+PLANNER_MODEL=MiniMax-M4
+TEXT_TO_IMAGE_MODEL=image-01
+IMAGE_EDIT_MODEL=image-01
+```
+
+- 两个地址都是完整地址，代码不再拼接任何路径，少一处就少一类 404：
+  - 规划模型：`MODEL_BASE_URL` 直接交给 OpenAI 兼容客户端
+  - 图像模型：`POST {IMAGE_BASE_URL}/v1/image_generation`，同步返回结果链接，收到后立刻转存到自有存储
+- 规划模型与图像模型共用 `MODEL_API_KEY`。
+- 参考图和改图都通过 `subject_reference` 传原图，该字段目前只支持 `character` 类型，官方也建议只传一张。
+- 改用百炼（DashScope）：`IMAGE_PROVIDER=dashscope`、`MODEL_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1`、`IMAGE_BASE_URL=https://dashscope.aliyuncs.com`。
+- MiniMax 账户需有余额，否则返回 `insufficient balance`。
 
 ### 4. 启动前端
 

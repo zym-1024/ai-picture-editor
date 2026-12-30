@@ -66,6 +66,9 @@ def _layer_name(layer: Layer) -> str:
 async def respond(session: AsyncSession, record: EditSession, goal: str) -> AgentRun:
     """规划一轮指令并落库。多步计划先停住等确认，单步直接开跑。"""
     revision = record.revision
+    # rollback 会让 record 的属性过期，之后再读会触发同步 IO 而报错，这里先取出来
+    user_id = record.user_id
+    session_id = record.id
     reply, steps, error = "", [], None
 
     try:
@@ -74,7 +77,7 @@ async def respond(session: AsyncSession, record: EditSession, goal: str) -> Agen
     except agent.PlannerUnavailable as exc:
         error = str(exc)
     except Exception:
-        logger.exception("指令规划异常 session_id=%s", record.id)
+        logger.exception("指令规划异常 session_id=%s", session_id)
         await session.rollback()
         error = "规划失败，请重试"
 
@@ -88,8 +91,8 @@ async def respond(session: AsyncSession, record: EditSession, goal: str) -> Agen
         status = RunStatus.SUCCEEDED
 
     turn = AgentRun(
-        user_id=record.user_id,
-        session_id=record.id,
+        user_id=user_id,
+        session_id=session_id,
         revision=revision,
         goal=goal,
         reply=reply,

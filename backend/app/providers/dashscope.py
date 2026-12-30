@@ -39,13 +39,13 @@ class DashScopeImageProvider(ImageProvider):
 
     def __init__(self) -> None:
         settings = get_settings()
-        if not settings.dashscope_api_key:
-            raise ProviderError("未配置 DASHSCOPE_API_KEY")
+        if not settings.model_api_key:
+            raise ProviderError("未配置 MODEL_API_KEY")
         self._model = settings.text_to_image_model
         self._edit_model = settings.image_edit_model
         self._client = httpx.AsyncClient(
-            base_url=settings.dashscope_base_url,
-            headers={"Authorization": f"Bearer {settings.dashscope_api_key}"},
+            base_url=settings.image_base,
+            headers={"Authorization": f"Bearer {settings.model_api_key}"},
             timeout=30.0,
         )
 

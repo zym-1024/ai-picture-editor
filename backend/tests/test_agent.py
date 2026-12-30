@@ -205,7 +205,7 @@ async def test_conversation_is_returned_in_order(signed_in: httpx.AsyncClient, f
 async def test_missing_api_key_fails_the_turn(signed_in: httpx.AsyncClient, monkeypatch):
     """模型不可用时必须明确失败，不能伪造成功结果。"""
     settings = get_settings()
-    monkeypatch.setattr(settings, "dashscope_api_key", "")
+    monkeypatch.setattr(settings, "model_api_key", "")
     planner.cache_clear()
     session_id = (await open_session(signed_in))["id"]
 
@@ -213,7 +213,22 @@ async def test_missing_api_key_fails_the_turn(signed_in: httpx.AsyncClient, monk
 
     planner.cache_clear()
     assert turn["status"] == "failed"
-    assert "DASHSCOPE_API_KEY" in turn["error"]
+    assert "MODEL_API_KEY" in turn["error"]
+
+
+async def test_planner_crash_is_recorded_as_failed_turn(signed_in: httpx.AsyncClient, monkeypatch):
+    """规划模型抛异常时要留下失败记录，不能变成 500。"""
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("模型服务不可用")
+
+    monkeypatch.setattr("app.agent.run", boom)
+    session_id = (await open_session(signed_in))["id"]
+
+    turn = await send(signed_in, session_id, "换个背景")
+
+    assert turn["status"] == "failed"
+    assert turn["error"] == "规划失败，请重试"
 
 
 async def test_blank_message_is_rejected(signed_in: httpx.AsyncClient):

@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -30,11 +31,23 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-secret-please-change-in-production"
     jwt_ttl_hours: int = 24
 
-    # image provider: mock | dashscope
+    # image provider: mock | dashscope | minimax
     image_provider: str = "mock"
-    dashscope_api_key: str = ""
-    # 业务空间专属域名为 https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com
-    dashscope_base_url: str = "https://dashscope.aliyuncs.com"
+    # 模型服务凭据：规划模型与图像模型共用一把 key；旧变量名仍然兼容
+    model_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("MODEL_API_KEY", "DASHSCOPE_API_KEY"),
+    )
+    # 规划模型根地址：OpenAI 兼容模式，必须带 /v1，代码不再拼接路径
+    # MiniMax：https://api.minimax.cn/v1
+    # 百炼：https://dashscope.aliyuncs.com/compatible-mode/v1
+    model_base_url: str = Field(
+        default="",
+        validation_alias=AliasChoices("MODEL_BASE_URL", "DASHSCOPE_BASE_URL"),
+    )
+    # 图像模型根地址：服务商原生接口，不带版本路径
+    # MiniMax：https://api.minimax.cn；百炼：https://dashscope.aliyuncs.com
+    image_base_url: str = ""
     text_to_image_model: str = "qwen-image-3.0-pro"
     image_edit_model: str = "qwen-image-edit-max"
     planner_model: str = "qwen-plus"
@@ -42,6 +55,11 @@ class Settings(BaseSettings):
     matting_provider: str = "auto"
     # auto：有 rapidocr 则识别文字层；none 跳过；测试强制 none
     ocr_provider: str = "auto"
+
+    @property
+    def image_base(self) -> str:
+        """图像模型根地址，去掉尾部斜杠。"""
+        return self.image_base_url.rstrip("/")
 
     @property
     def is_production(self) -> bool:
